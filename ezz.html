@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#6c5ce7">
+<title>ezz — App Manager</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236c5ce7'/%3E%3Cstop offset='1' stop-color='%2300cec9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M36 12 L20 36 h10 L26 52 L44 28 h-10 Z' fill='white'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#0f1220; --panel:#181c30; --panel2:#1f2440; --text:#eef0ff; --muted:#8b90b5;
+  --accent:#6c5ce7; --accent2:#00cec9; --green:#00e08a; --red:#ff6b81; --yellow:#ffd166;
+  --border:#2a2f52; --shadow:0 8px 30px rgba(0,0,0,.35); --radius:16px;
+}
+[data-theme="light"]{
+  --bg:#f2f4fb; --panel:#ffffff; --panel2:#eef0f9; --text:#1b1e33; --muted:#6a6f94;
+  --border:#dfe3f2; --shadow:0 8px 24px rgba(60,70,140,.12);
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',system-ui,-apple-system,Roboto,sans-serif}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);overflow-x:hidden;transition:background .3s,color .3s}
+button{font-family:inherit}
+
+/* ---------- SPLASH ---------- */
+#splash{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:linear-gradient(145deg,#6c5ce7 0%,#4834d4 45%,#00cec9 120%);transition:opacity .6s,visibility .6s}
+#splash.hide{opacity:0;visibility:hidden}
+#splash .logo{width:110px;height:110px;animation:pop .9s cubic-bezier(.2,1.4,.4,1) both, floaty 2.4s 1s ease-in-out infinite}
+#splash h1{color:#fff;font-size:44px;letter-spacing:2px;margin-top:18px;font-weight:800;animation:fadeUp .8s .3s both}
+#splash p{color:rgba(255,255,255,.85);margin-top:6px;font-size:14px;letter-spacing:3px;text-transform:uppercase;animation:fadeUp .8s .5s both}
+#splash .bar{width:140px;height:4px;background:rgba(255,255,255,.25);border-radius:4px;margin-top:26px;overflow:hidden;animation:fadeUp .8s .6s both}
+#splash .bar i{display:block;height:100%;width:40%;background:#fff;border-radius:4px;animation:slide 1.1s ease-in-out infinite}
+@keyframes slide{0%{transform:translateX(-120%)}100%{transform:translateX(360%)}}
+@keyframes pop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes fadeUp{0%{transform:translateY(14px);opacity:0}100%{transform:translateY(0);opacity:1}}
+
+/* ---------- LAYOUT ---------- */
+#app{display:none;min-height:100vh}
+#app.ready{display:flex}
+.sidebar{width:230px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--border);
+  padding:22px 14px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px 18px}
+.brand svg{width:38px;height:38px}
+.brand b{font-size:22px;letter-spacing:1px}
+.nav-btn{display:flex;align-items:center;gap:12px;padding:11px 14px;border:none;background:transparent;color:var(--muted);
+  border-radius:12px;cursor:pointer;font-size:14.5px;width:100%;text-align:left;transition:.2s}
+.nav-btn:hover{background:var(--panel2);color:var(--text)}
+.nav-btn.active{background:linear-gradient(90deg,var(--accent),#8f7bff);color:#fff;box-shadow:0 4px 14px rgba(108,92,231,.4)}
+.nav-btn .ico{width:20px;text-align:center}
+.sidebar .spacer{flex:1}
+.main{flex:1;padding:26px 30px 90px;max-width:1200px;margin:0 auto;width:100%}
+.topbar{display:flex;align-items:center;gap:14px;margin-bottom:24px;flex-wrap:wrap}
+.topbar h2{font-size:24px;flex:1;min-width:120px}
+.search{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:10px 14px;color:var(--text);
+  width:220px;font-size:14px;outline:none}
+.search:focus{border-color:var(--accent)}
+.iconbtn{background:var(--panel);border:1px solid var(--border);color:var(--text);width:42px;height:42px;border-radius:12px;
+  cursor:pointer;font-size:17px;transition:.2s}
+.iconbtn:hover{border-color:var(--accent)}
+.btn{background:linear-gradient(90deg,var(--accent),#8f7bff);color:#fff;border:none;padding:11px 20px;border-radius:12px;
+  cursor:pointer;font-size:14px;font-weight:600;transition:.2s;box-shadow:0 4px 14px rgba(108,92,231,.35)}
+.btn:hover{transform:translateY(-1px)}
+.btn.ghost{background:var(--panel);color:var(--text);border:1px solid var(--border);box-shadow:none}
+.btn.danger{background:linear-gradient(90deg,#ff6b81,#ff8f9f);box-shadow:0 4px 14px rgba(255,107,129,.3)}
+.btn.small{padding:7px 14px;font-size:12.5px;border-radius:10px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* ---------- CARDS / GRIDS ---------- */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px;margin-bottom:22px}
+.stat{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);
+  position:relative;overflow:hidden}
+.stat::after{content:"";position:absolute;right:-20px;top:-20px;width:80px;height:80px;border-radius:50%;
+  background:radial-gradient(circle,rgba(108,92,231,.18),transparent 70%)}
+.stat .label{color:var(--muted);font-size:12.5px;text-transform:uppercase;letter-spacing:.8px}
+.stat .val{font-size:28px;font-weight:800;margin-top:8px}
+.stat .delta{font-size:12px;margin-top:6px;color:var(--green)}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);margin-bottom:20px}
+.panel h3{font-size:16px;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.row2{display:grid;grid-template-columns:1.6fr 1fr;gap:20px}
+@media(max-width:900px){.row2{grid-template-columns:1fr}}
+.apps-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.app-card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:18px;cursor:pointer;
+  transition:.2s;box-shadow:var(--shadow)}
+.app-card:hover{transform:translateY(-3px);border-color:var(--accent)}
+.app-card .top{display:flex;gap:13px;align-items:center;margin-bottom:14px}
+.app-icon{width:52px;height:52px;border-radius:14px;object-fit:cover;background:var(--panel2);flex-shrink:0}
+.app-icon.big{width:72px;height:72px;border-radius:18px}
+.app-card .name{font-weight:700;font-size:16px}
+.badge{display:inline-block;font-size:10.5px;padding:3px 9px;border-radius:20px;font-weight:700;letter-spacing:.4px;margin-top:4px}
+.badge.gas{background:rgba(66,133,244,.15);color:#5b9bff}
+.badge.supabase{background:rgba(62,207,142,.15);color:#3ecf8e}
+.badge.firebase{background:rgba(255,196,0,.15);color:#ffc400}
+.badge.web{background:rgba(0,206,201,.15);color:#00cec9}
+.badge.other{background:rgba(139,144,181,.15);color:var(--muted)}
+.badge.live{background:rgba(0,224,138,.15);color:var(--green)}
+.badge.paused{background:rgba(255,209,102,.15);color:var(--yellow)}
+.app-card .mini-stats{display:flex;justify-content:space-between;border-top:1px solid var(--border);padding-top:12px;margin-top:4px}
+.app-card .ms{text-align:center}
+.app-card .ms b{display:block;font-size:15px}
+.app-card .ms span{font-size:11px;color:var(--muted)}
+.empty{text-align:center;color:var(--muted);padding:50px 20px}
+.empty .big-emoji{font-size:46px;display:block;margin-bottom:12px}
+
+/* ---------- ACTIVITY ---------- */
+.activity li{list-style:none;display:flex;gap:12px;padding:11px 0;border-bottom:1px dashed var(--border);font-size:13.5px;align-items:flex-start}
+.activity li:last-child{border-bottom:none}
+.activity .dot{width:9px;height:9px;border-radius:50%;background:var(--accent2);margin-top:5px;flex-shrink:0}
+.activity time{color:var(--muted);font-size:11.5px;display:block;margin-top:2px}
+
+/* ---------- MODAL ---------- */
+.modal-bg{position:fixed;inset:0;background:rgba(5,8,20,.7);backdrop-filter:blur(4px);z-index:200;display:none;
+  align-items:center;justify-content:center;padding:16px}
+.modal-bg.open{display:flex}
+.modal{background:var(--panel);border:1px solid var(--border);border-radius:20px;width:100%;max-width:560px;
+  max-height:92vh;overflow-y:auto;padding:26px;animation:pop .35s cubic-bezier(.2,1.3,.4,1) both}
+.modal h3{font-size:19px;margin-bottom:18px}
+.field{margin-bottom:15px}
+.field label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:6px;font-weight:600;letter-spacing:.3px}
+.field input,.field select,.field textarea{width:100%;background:var(--panel2);border:1px solid var(--border);color:var(--text);
+  padding:11px 13px;border-radius:11px;font-size:14px;outline:none;transition:.2s}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent)}
+.field textarea{min-height:110px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;resize:vertical}
+.modal .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
+.tabs{display:flex;gap:6px;margin-bottom:18px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.tab{background:none;border:none;color:var(--muted);padding:9px 14px;cursor:pointer;font-size:13.5px;font-weight:600;
+  border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab.active{color:var(--accent2);border-bottom-color:var(--accent2)}
+.icon-pick{display:flex;align-items:center;gap:14px}
+.color-row{display:flex;gap:8px;flex-wrap:wrap}
+.swatch{width:34px;height:34px;border-radius:10px;cursor:pointer;border:2px solid transparent;transition:.15s}
+.swatch.sel{border-color:#fff;transform:scale(1.12)}
+.splash-preview{width:120px;height:210px;border-radius:18px;border:2px solid var(--border);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:10px;margin-top:10px}
+.splash-preview img{width:44px;height:44px;border-radius:12px}
+.splash-preview span{color:#fff;font-size:13px;font-weight:700;text-shadow:0 1px 4px rgba(0,0,0,.4)}
+.kv{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px dashed var(--border);font-size:13.5px}
+.kv:last-child{border:none}
+.kv span:first-child{color:var(--muted)}
+.progress{height:8px;background:var(--panel2);border-radius:8px;overflow:hidden;margin-top:8px}
+.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:8px;transition:width .3s;width:0}
+
+/* ---------- CODE / TOAST ---------- */
+pre.code{background:#0b0e1c;color:#c8d0ff;border:1px solid var(--border);border-radius:12px;padding:14px;font-size:11.5px;
+  overflow-x:auto;font-family:ui-monospace,Consolas,monospace;line-height:1.55;white-space:pre;margin-top:8px}
+[data-theme="light"] pre.code{background:#1b1e33}
+#toasts{position:fixed;bottom:20px;right:20px;z-index:500;display:flex;flex-direction:column;gap:10px}
+.toast{background:var(--panel);border:1px solid var(--border);border-left:4px solid var(--accent2);padding:13px 18px;
+  border-radius:12px;box-shadow:var(--shadow);font-size:13.5px;animation:fadeUp .3s both;max-width:320px}
+.toast.err{border-left-color:var(--red)}
+table.tbl{width:100%;border-collapse:collapse;font-size:13px}
+table.tbl th{text-align:left;color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;padding:8px 10px;border-bottom:1px solid var(--border)}
+table.tbl td{padding:10px;border-bottom:1px dashed var(--border)}
+canvas.chart{width:100%;height:200px}
+
+/* ---------- MOBILE ---------- */
+.mobilenav{display:none}
+@media(max-width:760px){
+  .sidebar{display:none}
+  .main{padding:18px 16px 90px}
+  .mobilenav{display:flex;position:fixed;bottom:0;left:0;right:0;background:var(--panel);border-top:1px solid var(--border);
+    z-index:100;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+  .mobilenav button{flex:1;background:none;border:none;color:var(--muted);font-size:10.5px;padding:7px 2px;cursor:pointer;border-radius:10px}
+  .mobilenav button .ico{display:block;font-size:19px;margin-bottom:3px}
+  .mobilenav button.active{color:var(--accent2)}
+  .search{width:100%}
+}
+</style>
+</head>
+<body>
+
+<!-- SPLASH SCREEN -->
+<div id="splash">
+  <svg class="logo" viewBox="0 0 64 64"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d8f7ff"/></linearGradient></defs>
+    <rect width="64" height="64" rx="16" fill="rgba(255,255,255,.18)"/>
+    <rect x="4" y="4" width="56" height="56" rx="13" fill="rgba(255,255,255,.14)"/>
+    <path d="M36 10 L18 36 h11 L25 54 L46 27 h-11 Z" fill="url(#lg)"/>
+  </svg>
+  <h1>ezz</h1>
+  <p>manage apps, ezz-ily</p>
+  <div class="bar"><i></i></div>
+</div>
+
+<div id="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="brand">
+      <svg viewBox="0 0 64 64"><defs><linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#6c5ce7"/><stop offset="1" stop-color="#00cec9"/></linearGradient></defs>
+        <rect width="64" height="64" rx="16" fill="url(#bg1)"/>
+        <path d="M36 12 L20 36 h10 L26 52 L44 28 h-10 Z" fill="white"/></svg>
+      <b>ezz</b>
+    </div>
+    <button class="nav-btn active" data-page="dashboard"><span class="ico">📊</span>Dashboard</button>
+    <button class="nav-btn" data-page="apps"><span class="ico">📱</span>My Apps</button>
+    <button class="nav-btn" data-page="analytics"><span class="ico">📈</span>Analytics</button>
+    <button class="nav-btn" data-page="integrations"><span class="ico">🔌</span>Integrations</button>
+    <button class="nav-btn" data-page="settings"><span class="ico">⚙️</span>Settings</button>
+    <div class="spacer"></div>
+    <button class="nav-btn" id="themeBtn"><span class="ico">🌗</span>Theme</button>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main" id="main"></main>
+</div>
+
+<!-- MOBILE NAV -->
+<nav class="mobilenav">
+  <button data-page="dashboard" class="active"><span class="ico">📊</span>Home</button>
+  <button data-page="apps"><span class="ico">📱</span>Apps</button>
+  <button data-page="analytics"><span class="ico">📈</span>Stats</button>
+  <button data-page="integrations"><span class="ico">🔌</span>Connect</button>
+  <button data-page="settings"><span class="ico">⚙️</span>More</button>
+</nav>
+
+<!-- MODALS -->
+<div class="modal-bg" id="modalBg"><div class="modal" id="modalBox"></div></div>
+<div id="toasts"></div>
+
+<script>
+"use strict";
+/* ================= ezz — simple app manager =================
+   Data lives in localStorage. Optionally syncs live stats from
+   your own Supabase / Google Apps Script endpoint (Integrations).
+=============================================================== */
+
+const LS_KEY = "ezz_data_v1";
+const PLATFORMS = {gas:"Google Script", supabase:"Supabase", firebase:"Firebase", web:"Web App", other:"Other"};
+const SPLASH_COLORS = ["#6c5ce7","#00cec9","#ff6b81","#ffd166","#00e08a","#4834d4","#e84393","#2d3436","#0984e3","#e17055"];
+const DEFAULT_ICON = c => "data:image/svg+xml," + encodeURIComponent(
+ `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='${c||"#6c5ce7"}'/><path d='M36 12 L20 36 h10 L26 52 L44 28 h-10 Z' fill='white' opacity='.9'/></svg>`);
+
+let db = load();
+let page = "dashboard";
+let searchQ = "";
+
+function load(){
+  try{ const d = JSON.parse(localStorage.getItem(LS_KEY)); if(d && d.apps) return d; }catch(e){}
+  return seed();
+}
+function save(){ localStorage.setItem(LS_KEY, JSON.stringify(db)); }
+function uid(){ return Math.random().toString(36).slice(2,10); }
+function days(n){ const a=[]; for(let i=n-1;i>=0;i--){const d=new Date(); d.setDate(d.getDate()-i); a.push(d.toISOString().slice(0,10));} return a; }
+function fmt(n){ return n>=1e6?(n/1e6).toFixed(1)+"M" : n>=1e3?(n/1e3).toFixed(1)+"k" : ""+n; }
+function esc(s){ return String(s??"").replace(/[&<>"']/g, m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
+
+function seed(){
+  const mk = (name,platform,ver,base,color)=>{
+    const dd = days(14);
+    return { id:uid(), name, platform, version:ver, status:"live",
+      icon:DEFAULT_ICON(color), splashColor:color, splashImg:"", desc:"",
+      config:{ theme:"auto", maintenance:false, message:"Welcome!" },
+      created:Date.now()-86400000*30,
+      stats:{
+        installs: base*10 + Math.floor(Math.random()*500),
+        users: base*6 + Math.floor(Math.random()*300),
+        launches: dd.map((d,i)=>({d, v: Math.floor(base/3 + Math.random()*base + i*base/20)})),
+        newInstalls: dd.map((d,i)=>({d, v: Math.floor(base/10 + Math.random()*base/5)})),
+        crashes: Math.floor(Math.random()*8), rating: (4+Math.random()).toFixed(1)
+      }};
+  };
+  const d = {
+    profile:{name:"Boss", theme:"dark"},
+    integrations:{ supabaseUrl:"", supabaseKey:"", gasUrl:"" },
+    activity:[],
+    apps:[
+      mk("Attendance Tracker","gas","2.1.0",120,"#0984e3"),
+      mk("Notes Cloud","supabase","1.4.2",300,"#3ecf8e"),
+      mk("Quiz Master","web","3.0.1",80,"#e84393"),
+    ]
+  };
+  d.activity.push(
+    {t:Date.now()-3600e3*2, msg:"Update v1.4.2 published for Notes Cloud"},
+    {t:Date.now()-3600e3*26, msg:"Icon changed for Quiz Master"},
+    {t:Date.now()-3600e3*50, msg:"Welcome to ezz! 3 demo apps were added — delete them anytime."},
+  );
+  localStorage.setItem(LS_KEY, JSON.stringify(d));
+  return d;
+}
+
+/* ---------------- toast + activity ---------------- */
+function toast(msg, err){
+  const t=document.createElement("div"); t.className="toast"+(err?" err":""); t.textContent=msg;
+  document.getElementById("toasts").appendChild(t);
+  setTimeout(()=>{t.style.opacity="0"; t.style.transition="opacity .4s"; setTimeout(()=>t.remove(),400)},3200);
+}
+function logAct(msg){ db.activity.unshift({t:Date.now(), msg}); db.activity=db.activity.slice(0,30); save(); }
+function ago(t){ const s=(Date.now()-t)/1000;
+  if(s<60)return"just now"; if(s<3600)return Math.floor(s/60)+"m ago";
+  if(s<86400)return Math.floor(s/3600)+"h ago"; return Math.floor(s/86400)+"d ago"; }
+
+/* ---------------- charts (plain canvas) ---------------- */
+function drawBars(canvas, series, color){
+  const dpr = window.devicePixelRatio||1;
+  const w = canvas.clientWidth, h = canvas.clientHeight||200;
+  canvas.width=w*dpr; canvas.height=h*dpr;
+  const ctx=canvas.getContext("2d"); ctx.scale(dpr,dpr); ctx.clearRect(0,0,w,h);
+  if(!series.length) return;
+  const max=Math.max(...series.map(p=>p.v),1), pad=24;
+  const bw=Math.max(6,(w-pad*2)/series.length*0.55), gap=(w-pad*2)/series.length;
+  const grad=ctx.createLinearGradient(0,0,0,h); grad.addColorStop(0,color||"#6c5ce7"); grad.addColorStop(1,"#00cec9");
+  ctx.font="10px sans-serif";
+  series.forEach((p,i)=>{
+    const bh=(p.v/max)*(h-pad*2), x=pad+i*gap+(gap-bw)/2, y=h-pad-bh;
+    ctx.fillStyle=grad; roundRect(ctx,x,y,bw,bh,4); ctx.fill();
+    if(series.length<=14 && i%2===0){ ctx.fillStyle="rgba(140,145,185,.9)"; ctx.fillText(p.d.slice(8),x,h-8); }
+  });
+}
+function roundRect(ctx,x,y,w,h,r){ r=Math.min(r,h/2,w/2);
+  ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,0);
+  ctx.lineTo(x,y+h); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+
+/* ---------------- navigation ---------------- */
+function go(p){
+  page=p;
+  document.querySelectorAll("[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===p));
+  render();
+  window.scrollTo(0,0);
+}
+document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.page)));
+
+/* ---------------- render pages ---------------- */
+function render(){
+  const m=document.getElementById("main");
+  if(page==="dashboard") m.innerHTML=pageDashboard();
+  else if(page==="apps") m.innerHTML=pageApps();
+  else if(page==="analytics") m.innerHTML=pageAnalytics();
+  else if(page==="integrations") m.innerHTML=pageIntegrations();
+  else if(page==="settings") m.innerHTML=pageSettings();
+  bindPage();
+}
+
+function totals(){
+  return db.apps.reduce((a,x)=>{
+    a.installs+=x.stats.installs; a.users+=x.stats.users;
+    a.launches+=x.stats.launches.reduce((s,p)=>s+p.v,0);
+    return a;
+  },{installs:0,users:0,launches:0});
+}
+
+function pageDashboard(){
+  const t=totals();
+  const today = db.apps.reduce((s,a)=>s+(a.stats.launches.at(-1)?.v||0),0);
+  return `
+  <div class="topbar"><h2>👋 Hey ${esc(db.profile.name)}</h2>
+    <button class="btn" data-act="addApp">＋ Add App</button></div>
+  <div class="stats-grid">
+    <div class="stat"><div class="label">Total Apps</div><div class="val">${db.apps.length}</div><div class="delta">${db.apps.filter(a=>a.status==="live").length} live</div></div>
+    <div class="stat"><div class="label">Installs</div><div class="val">${fmt(t.installs)}</div><div class="delta">▲ all time</div></div>
+    <div class="stat"><div class="label">Launches</div><div class="val">${fmt(t.launches)}</div><div class="delta">▲ ${fmt(today)} today</div></div>
+    <div class="stat"><div class="label">Active Users</div><div class="val">${fmt(t.users)}</div><div class="delta">▲ across all apps</div></div>
+  </div>
+  <div class="row2">
+    <div class="panel"><h3>📊 Launches — last 14 days (all apps)</h3><canvas class="chart" id="dashChart"></canvas></div>
+    <div class="panel"><h3>🕐 Recent Activity</h3>
+      <ul class="activity">${db.activity.length? db.activity.slice(0,8).map(a=>`<li><span class="dot"></span><div>${esc(a.msg)}<time>${ago(a.t)}</time></div></li>`).join(""):"<li>No activity yet</li>"}</ul>
+    </div>
+  </div>
+  <div class="panel"><h3>📱 Your Apps</h3><div class="apps-grid">${db.apps.slice(0,3).map(appCard).join("")||emptyApps()}</div></div>`;
+}
+
+function appCard(a){
+  const l7 = a.stats.launches.slice(-7).reduce((s,p)=>s+p.v,0);
+  return `<div class="app-card" data-open="${a.id}">
+    <div class="top"><img class="app-icon" src="${a.icon}" alt="">
+      <div><div class="name">${esc(a.name)}</div>
+      <span class="badge ${a.platform}">${PLATFORMS[a.platform]||a.platform}</span>
+      <span class="badge ${a.status==="live"?"live":"paused"}">${a.status}</span></div></div>
+    <div style="color:var(--muted);font-size:12px;margin-bottom:10px">v${esc(a.version)}</div>
+    <div class="mini-stats">
+      <div class="ms"><b>${fmt(a.stats.installs)}</b><span>installs</span></div>
+      <div class="ms"><b>${fmt(l7)}</b><span>launches 7d</span></div>
+      <div class="ms"><b>${fmt(a.stats.users)}</b><span>users</span></div>
+    </div></div>`;
+}
+function emptyApps(){ return `<div class="empty" style="grid-column:1/-1"><span class="big-emoji">🗂️</span>No apps yet.<br>Click <b>＋ Add App</b> to get started.</div>`; }
+
+function pageApps(){
+  const q=searchQ.toLowerCase();
+  const list=db.apps.filter(a=>!q||a.name.toLowerCase().includes(q));
+  return `
+  <div class="topbar"><h2>📱 My Apps</h2>
+    <input class="search" id="searchBox" placeholder="🔍 Search apps…" value="${esc(searchQ)}">
+    <button class="btn" data-act="addApp">＋ Add App</button></div>
+  <div class="apps-grid">${list.map(appCard).join("")||emptyApps()}</div>`;
+}
+
+function pageAnalytics(){
+  if(!db.apps.length) return `<div class="topbar"><h2>📈 Analytics</h2></div><div class="panel">${emptyApps()}</div>`;
+  const sel = db.apps.find(a=>a.id===window._anaSel) || db.apps[0];
+  window._anaSel = sel.id;
+  const l7=sel.stats.launches.slice(-7).reduce((s,p)=>s+p.v,0);
+  const l14=sel.stats.launches.reduce((s,p)=>s+p.v,0);
+  return `
+  <div class="topbar"><h2>📈 Analytics</h2>
+    <select class="search" id="anaSel" style="width:auto">${db.apps.map(a=>`<option value="${a.id}" ${a.id===sel.id?"selected":""}>${esc(a.name)}</option>`).join("")}</select></div>
+  <div class="stats-grid">
+    <div class="stat"><div class="label">Installs</div><div class="val">${fmt(sel.stats.installs)}</div></div>
+    <div class="stat"><div class="label">Launches (14d)</div><div class="val">${fmt(l14)}</div><div class="delta">${fmt(l7)} last 7d</div></div>
+    <div class="stat"><div class="label">Active Users</div><div class="val">${fmt(sel.stats.users)}</div></div>
+    <div class="stat"><div class="label">Crashes</div><div class="val">${sel.stats.crashes}</div><div class="delta">⭐ ${sel.stats.rating} rating</div></div>
+  </div>
+  <div class="panel"><h3>🚀 Daily launches</h3><canvas class="chart" id="anaChart1"></canvas></div>
+  <div class="panel"><h3>⬇️ New installs per day</h3><canvas class="chart" id="anaChart2"></canvas></div>
+  <div class="panel"><h3>📄 Raw data</h3>
+    <table class="tbl"><tr><th>Date</th><th>Launches</th><th>New installs</th></tr>
+    ${sel.stats.launches.map((p,i)=>`<tr><td>${p.d}</td><td>${p.v}</td><td>${sel.stats.newInstalls[i]?.v??0}</td></tr>`).join("")}
+    </table></div>`;
+}
+
+function pageIntegrations(){
+  const i=db.integrations;
+  return `
+  <div class="topbar"><h2>🔌 Integrations</h2></div>
+  <div class="panel"><h3>🟢 Supabase — live stats sync</h3>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:14px">Connect your Supabase project and ezz will pull real install/launch stats from an <code>ezz_stats</code> table.</p>
+    <div class="field"><label>Project URL</label><input id="sbUrl" placeholder="https://xxxx.supabase.co" value="${esc(i.supabaseUrl)}"></div>
+    <div class="field"><label>Anon (public) key</label><input id="sbKey" placeholder="eyJhbGciOi…" value="${esc(i.supabaseKey)}"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn small" data-act="saveInteg">💾 Save</button>
+      <button class="btn small ghost" data-act="testSb">🔄 Test & Sync</button>
+      <button class="btn small ghost" data-act="showSql">📜 SQL setup</button></div>
+    <div id="sqlBox" style="display:none"><pre class="code">-- Run this in Supabase SQL editor:
+create table if not exists ezz_stats (
+  id bigint generated always as identity primary key,
+  app_name text not null,
+  event text not null,          -- 'install' | 'launch' | 'user'
+  meta jsonb default '{}',
+  created_at timestamptz default now()
+);
+alter table ezz_stats enable row level security;
+create policy "anon insert" on ezz_stats for insert to anon with check (true);
+create policy "anon read"   on ezz_stats for select to anon using (true);</pre></div>
+  </div>
+  <div class="panel"><h3>🔵 Google Apps Script — tracker endpoint</h3>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:14px">Deploy this Apps Script as a Web App (Anyone), paste the URL below, then call it from your apps to count installs & launches into a Google Sheet.</p>
+    <div class="field"><label>Web App URL (…/exec)</label><input id="gasUrl" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(i.gasUrl)}"></div>
+    <button class="btn small" data-act="saveInteg">💾 Save</button>
+    <button class="btn small ghost" data-act="showGas">📜 Apps Script code</button>
+    <div id="gasBox" style="display:none"><pre class="code">// Code.gs — deploy as Web App (execute as Me, access: Anyone)
+function doGet(e){ return track(e); }
+function doPost(e){ return track(e); }
+function track(e){
+  var p = e.parameter || {};
+  var ss = SpreadsheetApp.getActiveSpreadsheet() ||
+           SpreadsheetApp.create("ezz-stats");
+  var sh = ss.getSheetByName("stats") || ss.insertSheet("stats");
+  if(p.app && p.event){
+    sh.appendRow([new Date(), p.app, p.event, p.user||""]);
+  }
+  if(p.mode === "summary"){
+    var data = sh.getDataRange().getValues(), out = {};
+    data.forEach(function(r){
+      var app=r[1], ev=r[2]; if(!app) return;
+      out[app] = out[app] || {install:0, launch:0, users:{}};
+      if(ev==="install") out[app].install++;
+      if(ev==="launch")  out[app].launch++;
+      if(r[3]) out[app].users[r[3]] = 1;
+    });
+    Object.keys(out).forEach(function(k){
+      out[k].users = Object.keys(out[k].users).length;
+    });
+    return ContentService.createTextOutput(JSON.stringify(out))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+  return ContentService.createTextOutput("ok");
+}</pre></div>
+  </div>
+  <div class="panel"><h3>📦 ezz SDK — paste into your apps</h3>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:8px">Add this tiny snippet to any of your web apps. It reports installs/launches to your endpoint above and can fetch remote config you publish from ezz.</p>
+    <pre class="code">&lt;script&gt;
+(function(){
+  var EZZ = {
+    app: "MY-APP-NAME",                    // same name as in ezz
+    endpoint: "${esc(i.gasUrl||"YOUR_APPS_SCRIPT_URL/exec")}",
+    ping: function(ev){
+      var u = localStorage.ezz_uid || (localStorage.ezz_uid =
+              Math.random().toString(36).slice(2));
+      new Image().src = this.endpoint + "?app=" + encodeURIComponent(this.app)
+        + "&event=" + ev + "&user=" + u + "&t=" + Date.now();
+    }
+  };
+  if(!localStorage.ezz_installed){ localStorage.ezz_installed = 1; EZZ.ping("install"); }
+  EZZ.ping("launch");
+  window.EZZ = EZZ;
+})();
+&lt;/script&gt;</pre>
+  </div>`;
+}
+
+function pageSettings(){
+  return `
+  <div class="topbar"><h2>⚙️ Settings</h2></div>
+  <div class="panel"><h3>👤 Profile</h3>
+    <div class="field"><label>Your name</label><input id="profName" value="${esc(db.profile.name)}"></div>
+    <button class="btn small" data-act="saveProf">💾 Save</button></div>
+  <div class="panel"><h3>💾 Data</h3>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn small ghost" data-act="export">⬇️ Export backup (JSON)</button>
+      <button class="btn small ghost" data-act="import">⬆️ Import backup</button>
+      <button class="btn small danger" data-act="reset">🗑️ Reset everything</button></div>
+    <input type="file" id="importFile" accept=".json" style="display:none"></div>
+  <div class="panel"><h3>ℹ️ About</h3>
+    <div class="kv"><span>App</span><span><b>ezz</b> — manage apps, ezz-ily ⚡</span></div>
+    <div class="kv"><span>Version</span><span>1.0.0</span></div>
+    <div class="kv"><span>Storage</span><span>Local (your browser) + optional Supabase/GAS sync</span></div>
+    <div class="kv"><span>Tip</span><span>Bookmark this page / “Add to Home screen” on phone 📲</span></div></div>`;
+}
+
+/* ---------------- modals ---------------- */
+const modalBg=document.getElementById("modalBg"), modalBox=document.getElementById("modalBox");
+function openModal(html){ modalBox.innerHTML=html; modalBg.classList.add("open"); }
+function closeModal(){ modalBg.classList.remove("open"); }
+modalBg.addEventListener("click",e=>{ if(e.target===modalBg) closeModal(); });
+
+function addAppModal(){
+  openModal(`
+  <h3>＋ Add App</h3>
+  <div class="field"><label>App name</label><input id="f_name" placeholder="My Awesome App"></div>
+  <div class="field"><label>Platform</label><select id="f_platform">
+    ${Object.entries(PLATFORMS).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select></div>
+  <div class="field"><label>Version</label><input id="f_ver" value="1.0.0"></div>
+  <div class="field"><label>Description (optional)</label><input id="f_desc" placeholder="What does it do?"></div>
+  <div class="actions"><button class="btn ghost" data-act="close">Cancel</button>
+  <button class="btn" data-act="createApp">Create</button></div>`);
+}
+
+function appModal(id, tab){
+  const a=db.apps.find(x=>x.id===id); if(!a) return;
+  tab=tab||"overview";
+  const tabs=["overview","update","data","danger"];
+  const labels={overview:"Overview",update:"🎨 Update",data:"🗄️ Data",danger:"⚠️"};
+  let body="";
+  if(tab==="overview"){
+    const l7=a.stats.launches.slice(-7).reduce((s,p)=>s+p.v,0);
+    body=`
+    <div style="display:flex;gap:16px;align-items:center;margin-bottom:16px">
+      <img class="app-icon big" src="${a.icon}">
+      <div><b style="font-size:18px">${esc(a.name)}</b><br>
+      <span class="badge ${a.platform}">${PLATFORMS[a.platform]||a.platform}</span>
+      <span class="badge ${a.status==="live"?"live":"paused"}">${a.status}</span></div></div>
+    <div class="kv"><span>Version</span><span>v${esc(a.version)}</span></div>
+    <div class="kv"><span>Installs</span><span>${fmt(a.stats.installs)}</span></div>
+    <div class="kv"><span>Launches (7d)</span><span>${fmt(l7)}</span></div>
+    <div class="kv"><span>Active users</span><span>${fmt(a.stats.users)}</span></div>
+    <div class="kv"><span>Rating</span><span>⭐ ${a.stats.rating}</span></div>
+    <div class="actions">
+      <button class="btn ghost" data-act="toggleStatus" data-id="${a.id}">${a.status==="live"?"⏸ Pause":"▶ Go Live"}</button>
+      <button class="btn" data-act="tab" data-id="${a.id}" data-tab="update">🎨 Update App</button></div>`;
+  }
+  else if(tab==="update"){
+    body=`
+    <div class="field"><label>App name</label><input id="u_name" value="${esc(a.name)}"></div>
+    <div class="field"><label>Version (bump to publish)</label><input id="u_ver" value="${esc(a.version)}"></div>
+    <div class="field"><label>App icon</label>
+      <div class="icon-pick"><img class="app-icon" id="u_iconPrev" src="${a.icon}">
+        <button class="btn small ghost" data-act="pickIcon">📁 Choose image…</button>
+        <input type="file" id="u_iconFile" accept="image/*" style="display:none"></div></div>
+    <div class="field"><label>Splash screen color</label>
+      <div class="color-row">${SPLASH_COLORS.map(c=>`<div class="swatch ${c===a.splashColor?"sel":""}" data-color="${c}" style="background:${c}"></div>`).join("")}</div>
+      <div style="display:flex;gap:20px;align-items:flex-start">
+        <div class="splash-preview" id="u_splashPrev" style="background:${a.splashColor}">
+          <img id="u_splashIcon" src="${a.icon}"><span>${esc(a.name)}</span></div>
+        <div style="flex:1;padding-top:10px">
+          <button class="btn small ghost" data-act="pickSplash">🖼️ Splash image…</button>
+          <input type="file" id="u_splashFile" accept="image/*" style="display:none">
+          <p style="color:var(--muted);font-size:12px;margin-top:8px">Preview of the splash your users will see after you publish.</p></div></div></div>
+    <div id="pubProg" style="display:none"><p style="font-size:13px" id="pubTxt">Publishing…</p><div class="progress"><i id="pubBar"></i></div></div>
+    <div class="actions"><button class="btn ghost" data-act="tab" data-id="${a.id}" data-tab="overview">Back</button>
+      <button class="btn" data-act="publish" data-id="${a.id}">🚀 Publish Update</button></div>`;
+  }
+  else if(tab==="data"){
+    body=`
+    <p style="color:var(--muted);font-size:13px;margin-bottom:10px">Remote config — key/values your app can fetch at runtime (via the ezz SDK snippet). Change data here without re-deploying your app.</p>
+    <div class="field"><label>Config JSON</label><textarea id="u_config">${esc(JSON.stringify(a.config,null,2))}</textarea></div>
+    <div class="actions"><button class="btn ghost" data-act="tab" data-id="${a.id}" data-tab="overview">Back</button>
+      <button class="btn" data-act="saveConfig" data-id="${a.id}">💾 Save Data</button></div>`;
+  }
+  else if(tab==="danger"){
+    body=`
+    <p style="font-size:14px;margin-bottom:16px">Delete <b>${esc(a.name)}</b>? This removes it from ezz (your real app is not touched).</p>
+    <div class="actions"><button class="btn ghost" data-act="tab" data-id="${a.id}" data-tab="overview">Cancel</button>
+      <button class="btn danger" data-act="deleteApp" data-id="${a.id}">🗑️ Delete</button></div>`;
+  }
+  openModal(`
+    <h3>${esc(a.name)}</h3>
+    <div class="tabs">${tabs.map(t=>`<button class="tab ${t===tab?"active":""}" data-act="tab" data-id="${a.id}" data-tab="${t}">${labels[t]}</button>`).join("")}</div>
+    ${body}`);
+  if(tab==="update") bindUpdateTab(a);
+}
+
+let pendingIcon=null, pendingSplashImg=null, pendingColor=null;
+function bindUpdateTab(a){
+  pendingIcon=null; pendingSplashImg=null; pendingColor=a.splashColor;
+  const iconFile=document.getElementById("u_iconFile");
+  iconFile.addEventListener("change",()=>fileToData(iconFile.files[0],d=>{
+    pendingIcon=d; document.getElementById("u_iconPrev").src=d; document.getElementById("u_splashIcon").src=d;
+  }));
+  const splashFile=document.getElementById("u_splashFile");
+  splashFile.addEventListener("change",()=>fileToData(splashFile.files[0],d=>{
+    pendingSplashImg=d;
+    const p=document.getElementById("u_splashPrev");
+    p.style.background=`url(${d}) center/cover`;
+  }));
+  document.querySelectorAll(".swatch").forEach(s=>s.addEventListener("click",()=>{
+    document.querySelectorAll(".swatch").forEach(x=>x.classList.remove("sel"));
+    s.classList.add("sel"); pendingColor=s.dataset.color; pendingSplashImg="";
+    document.getElementById("u_splashPrev").style.background=pendingColor;
+  }));
+}
+function fileToData(f,cb){ if(!f)return; if(f.size>900*1024){toast("Image too big (max ~900 KB)",1);return;}
+  const r=new FileReader(); r.onload=()=>cb(r.result); r.readAsDataURL(f); }
+
+/* ---------------- actions ---------------- */
+document.addEventListener("click",e=>{
+  const openId=e.target.closest("[data-open]")?.dataset.open;
+  if(openId){ appModal(openId); return; }
+  const btn=e.target.closest("[data-act]"); if(!btn) return;
+  const act=btn.dataset.act, id=btn.dataset.id;
+  const a=id?db.apps.find(x=>x.id===id):null;
+
+  if(act==="close") closeModal();
+  else if(act==="addApp") addAppModal();
+  else if(act==="createApp"){
+    const name=document.getElementById("f_name").value.trim();
+    if(!name){toast("Give your app a name",1);return;}
+    const platform=document.getElementById("f_platform").value;
+    const color=SPLASH_COLORS[db.apps.length%SPLASH_COLORS.length];
+    db.apps.push({id:uid(),name,platform,version:document.getElementById("f_ver").value.trim()||"1.0.0",
+      status:"live",icon:DEFAULT_ICON(color),splashColor:color,splashImg:"",
+      desc:document.getElementById("f_desc").value.trim(),
+      config:{theme:"auto",maintenance:false,message:"Welcome!"},created:Date.now(),
+      stats:{installs:0,users:0,launches:days(14).map(d=>({d,v:0})),newInstalls:days(14).map(d=>({d,v:0})),crashes:0,rating:"5.0"}});
+    logAct(`App "${name}" added`); save(); closeModal(); toast(`"${name}" created 🎉`); render();
+  }
+  else if(act==="tab") appModal(id,btn.dataset.tab);
+  else if(act==="toggleStatus"&&a){ a.status=a.status==="live"?"paused":"live";
+    logAct(`${a.name} ${a.status==="live"?"is live again":"was paused"}`); save(); appModal(id); render(); }
+  else if(act==="pickIcon") document.getElementById("u_iconFile").click();
+  else if(act==="pickSplash") document.getElementById("u_splashFile").click();
+  else if(act==="publish"&&a){
+    const name=document.getElementById("u_name").value.trim()||a.name;
+    const ver=document.getElementById("u_ver").value.trim()||a.version;
+    const prog=document.getElementById("pubProg"),bar=document.getElementById("pubBar"),txt=document.getElementById("pubTxt");
+    prog.style.display="block"; btn.disabled=true;
+    const steps=["Packing changes…","Uploading icon & splash…","Notifying connected apps…","Rolling out ✅"];
+    let i=0;
+    const iv=setInterval(()=>{
+      bar.style.width=((i+1)/steps.length*100)+"%"; txt.textContent=steps[i]; i++;
+      if(i>=steps.length){ clearInterval(iv);
+        a.name=name; a.version=ver;
+        if(pendingIcon)a.icon=pendingIcon;
+        if(pendingColor)a.splashColor=pendingColor;
+        if(pendingSplashImg!==null)a.splashImg=pendingSplashImg;
+        logAct(`Update v${ver} published for ${name}`); save();
+        toast(`🚀 v${ver} published for ${name}`);
+        setTimeout(()=>{closeModal();render();},500);
+      }
+    },550);
+  }
+  else if(act==="saveConfig"&&a){
+    try{ a.config=JSON.parse(document.getElementById("u_config").value); }
+    catch(err){ toast("Invalid JSON — check commas/quotes",1); return; }
+    logAct(`Remote data updated for ${a.name}`); save(); toast("Data saved ✅"); appModal(id,"overview");
+  }
+  else if(act==="deleteApp"&&a){
+    db.apps=db.apps.filter(x=>x.id!==id); logAct(`App "${a.name}" deleted`);
+    save(); closeModal(); toast(`"${a.name}" deleted`); render();
+  }
+  else if(act==="saveProf"){ db.profile.name=document.getElementById("profName").value.trim()||"Boss"; save(); toast("Saved ✅"); render(); }
+  else if(act==="saveInteg"){
+    db.integrations.supabaseUrl=(document.getElementById("sbUrl")?.value||"").trim();
+    db.integrations.supabaseKey=(document.getElementById("sbKey")?.value||"").trim();
+    db.integrations.gasUrl=(document.getElementById("gasUrl")?.value||"").trim();
+    save(); toast("Integrations saved ✅");
+  }
+  else if(act==="showSql"){ const b=document.getElementById("sqlBox"); b.style.display=b.style.display==="none"?"block":"none"; }
+  else if(act==="showGas"){ const b=document.getElementById("gasBox"); b.style.display=b.style.display==="none"?"block":"none"; }
+  else if(act==="testSb") testSupabase();
+  else if(act==="export"){
+    const blob=new Blob([JSON.stringify(db,null,2)],{type:"application/json"});
+    const u=URL.createObjectURL(blob); const l=document.createElement("a");
+    l.href=u; l.download="ezz-backup.json"; l.click(); URL.revokeObjectURL(u); toast("Backup downloaded ⬇️");
+  }
+  else if(act==="import"){ const f=document.getElementById("importFile"); f.onchange=()=>{
+      const r=new FileReader(); r.onload=()=>{ try{ const d=JSON.parse(r.result);
+        if(!d.apps) throw 0; db=d; save(); toast("Backup restored ✅"); render(); }
+        catch(err){ toast("Invalid backup file",1);} }; r.readAsText(f.files[0]); };
+    f.click(); }
+  else if(act==="reset"){ if(confirm("Reset ezz? All local data will be wiped.")){ localStorage.removeItem(LS_KEY); db=load(); render(); toast("Fresh start ✨"); } }
+});
+
+async function testSupabase(){
+  const url=(document.getElementById("sbUrl").value||"").trim().replace(/\/$/,"");
+  const key=(document.getElementById("sbKey").value||"").trim();
+  if(!url||!key){ toast("Enter URL and anon key first",1); return; }
+  toast("Connecting to Supabase…");
+  try{
+    const r=await fetch(url+"/rest/v1/ezz_stats?select=app_name,event&limit=1000",
+      {headers:{apikey:key, Authorization:"Bearer "+key}});
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    const rows=await r.json();
+    // fold rows into per-app stats
+    const agg={};
+    rows.forEach(x=>{ agg[x.app_name]=agg[x.app_name]||{install:0,launch:0};
+      if(x.event==="install")agg[x.app_name].install++;
+      if(x.event==="launch")agg[x.app_name].launch++; });
+    let matched=0;
+    db.apps.forEach(a=>{ const s=agg[a.name]; if(s){ matched++;
+      a.stats.installs=Math.max(a.stats.installs,s.install);
+      const today=a.stats.launches.at(-1); if(today) today.v=Math.max(today.v,s.launch);
+    }});
+    db.integrations.supabaseUrl=url; db.integrations.supabaseKey=key; save();
+    toast(`✅ Connected! ${rows.length} events, ${matched} app(s) synced`);
+    render();
+  }catch(err){ toast("Could not connect: "+err.message+" — did you run the SQL setup?",1); }
+}
+
+/* ---------------- page bindings ---------------- */
+function bindPage(){
+  const s=document.getElementById("searchBox");
+  if(s){ s.addEventListener("input",()=>{ searchQ=s.value;
+    // re-render only grid to keep focus
+    const list=db.apps.filter(a=>!searchQ||a.name.toLowerCase().includes(searchQ.toLowerCase()));
+    document.querySelector(".apps-grid").innerHTML=list.map(appCard).join("")||emptyApps();
+  }); }
+  const sel=document.getElementById("anaSel");
+  if(sel){ sel.addEventListener("change",()=>{ window._anaSel=sel.value; render(); }); }
+  const c1=document.getElementById("dashChart");
+  if(c1){ const dd=days(14).map((d,i)=>({d, v: db.apps.reduce((s,a)=>s+(a.stats.launches[i]?.v||0),0)})); drawBars(c1,dd); }
+  const a1=document.getElementById("anaChart1"), a2=document.getElementById("anaChart2");
+  if(a1){ const sel2=db.apps.find(a=>a.id===window._anaSel)||db.apps[0];
+    drawBars(a1,sel2.stats.launches,"#6c5ce7"); drawBars(a2,sel2.stats.newInstalls,"#00cec9"); }
+}
+
+/* ---------------- theme + boot ---------------- */
+document.getElementById("themeBtn").addEventListener("click",()=>{
+  db.profile.theme = db.profile.theme==="dark"?"light":"dark";
+  document.documentElement.dataset.theme = db.profile.theme==="light"?"light":"";
+  save();
+});
+if(db.profile.theme==="light") document.documentElement.dataset.theme="light";
+
+window.addEventListener("resize",()=>bindPage());
+
+setTimeout(()=>{
+  document.getElementById("splash").classList.add("hide");
+  document.getElementById("app").classList.add("ready");
+  render();
+},1600);
+</script>
+</body>
+</html>
